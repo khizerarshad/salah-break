@@ -11,9 +11,12 @@ export const CONFIG = {
   method: 'isna',
   asr: 1 as const,
   wait: 30,
+  // Most tests are about the real pause; REMINDER is what people get.
+  hold: true,
   adjust: { fajr: 0, dhuhr: 0, asr: 0, maghrib: 0, isha: 0 },
   since: 0,
 }
+export const REMINDER = { ...CONFIG, hold: undefined }
 export const DAY = dayTimes(CONFIG, '2026-12-23')
 export const MAGHRIB = DAY[3]!.at
 export const MINUTE = 60_000
@@ -26,7 +29,7 @@ type Options = { now: number; store?: Record<string, unknown>; surfaces?: string
 /** Everything beneath the plugin, answered from memory. */
 export function world(on: On, { now, store = { config: CONFIG }, surfaces = ['desktop'], agents = 0, noStore, others }: Options) {
   const any = on as unknown as (event: string, ...rest: unknown[]) => void
-  const log = { ran: [] as string[], prompts: [] as string[], filled: [] as string[] }
+  const log = { told: [] as string[], ran: [] as string[], prompts: [] as string[], filled: [] as string[] }
   const clock = mock.clock(on, { now })
   const disk = new Map(Object.entries(store))
   const broken = new Set<string>()
@@ -72,6 +75,10 @@ export function world(on: On, { now, store = { config: CONFIG }, surfaces = ['de
   any('ui.open', () => ({ value: { isPlaced: true } }))
   any('ui.panes', () => ({ value: [] }))
   any('ui.log', () => ({ value: undefined }))
+  any('ui.notify', (_: unknown, e: { text: string }) => {
+    log.told.push(e.text)
+    return { value: { isSent: true, channel: 'client' } }
+  })
   any('ui.toast', () => ({ value: undefined }))
   any('turn.start', (_: unknown, e: { turnId: string }) => ({ turnId: e.turnId }))
   any('prompt.fill', (_: unknown, e: { text: string }) => {

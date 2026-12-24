@@ -1,7 +1,7 @@
 {
   "name": "salah-break",
-  "version": "1.0.0",
-  "description": "At prayer time your agents stop and wait until you have prayed.",
+  "version": "1.1.0",
+  "description": "At prayer time your agents remind you to pray, and keep working while you do.",
   "author": { "name": "Khizer Arshad", "url": "https://github.com/khizerarshad" },
   "homepage": "https://github.com/khizerarshad/salah-break",
   "repository": "https://github.com/khizerarshad/salah-break",

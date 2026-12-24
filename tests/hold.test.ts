@@ -2,7 +2,7 @@ import { describe, expect, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
 import { decide, isTestCommand } from '../hooks/logic'
-import { BAND, CONFIG, DAY, MAGHRIB, MINUTE, PANE, world } from './world'
+import { BAND, CONFIG, REMINDER, DAY, MAGHRIB, MINUTE, PANE, world } from './world'
 
 const KEY = '2026-12-23:maghrib'
 const START = { cwd: '/', surface: 'desktop', isInteractive: false } as const
@@ -37,7 +37,41 @@ describe('the decision', () => {
   })
 })
 
-describe('holding work', () => {
+describe('the usual way: a reminder, and work goes on', () => {
+  test('steps and prompts never wait, through the whole break', async ($, on) => {
+    const { clock, log, disk } = world(on, { now: MAGHRIB - MINUTE, store: { config: REMINDER }, agents: 6 })
+    await $.session.start(START)
+    for (const at of [0, 2, 10, 25]) {
+      await clock.set(MAGHRIB + at * MINUTE + 6_000)
+      await bash($, `step ${at}`)
+      await type($, `prompt ${at}`)
+    }
+    expect(log.ran).toHaveLength(4)
+    expect(log.prompts).toHaveLength(4)
+    expect(disk.has('prompt:s1')).toBe(false)
+    // The person is told once, and told the truth.
+    expect(log.told).toEqual(['Time for Maghrib. Your agents will keep working.'])
+    const ui = await $.ui.mount({ ...PANE, surface: 'desktop' } as never) as any
+    expect(await ui.find({ type: 'Text', text: 'Time for Maghrib' })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /6 agents can't pray for you\. They'll keep working/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /stopped|wait/ })).toBeUndefined()
+    await ui.press({ key: 'prayed' })
+    await clock.settle()
+    expect(disk.get(`answer:${KEY}`)).toBe('prayed')
+    await ui.unmount()
+  })
+
+  test('the demo does not hold work either', async ($, on) => {
+    const { clock, log } = world(on, { now: MAGHRIB - 60 * MINUTE, store: { config: REMINDER } })
+    await $.session.start(START)
+    await run($, 'salah-demo')
+    await clock.advance(6_000)
+    await bash($, 'step')
+    expect(log.ran).toEqual(['step'])
+  })
+})
+
+describe('the real pause, when asked for', () => {
   test('a running step finishes, a new one waits, "I prayed" lets it go on', { timeoutMs: 20_000 }, async ($, on) => {
     const { clock, log } = world(on, { now: MAGHRIB - MINUTE })
     await $.session.start(START)

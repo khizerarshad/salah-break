@@ -5,7 +5,7 @@
     {
       "name": "salah-break",
       "source": "./",
-      "description": "At prayer time your agents stop and wait until you have prayed."
+      "description": "At prayer time your agents remind you to pray, and keep working while you do."
     }
   ]
 }

@@ -34,7 +34,7 @@ describe('prayed, skipped and the demo', () => {
   })
 
   test('the demo stops 15 stars, holds this session and saves no prayer', async ($, on) => {
-    const { clock, log, disk } = world(on, { now: MAGHRIB - 90 * MINUTE, store: {} })
+    const { clock, log, disk } = world(on, { now: MAGHRIB - 90 * MINUTE, store: { config: CONFIG } })
     await $.session.start(START)
     const said = (await run($, 'salah-demo')) as { text?: string }
     expect(said.text).toContain('Demo')

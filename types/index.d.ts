@@ -19,6 +19,8 @@ export type SalahView = {
   note: string
   /** True just after a break, to play the way back to the pattern. */
   isReturning: boolean
+  /** Whether a break really holds work, or only reminds. */
+  isHolding: boolean
   /** Prompts waiting for the break to end. */
   waiting: number
   date: string
@@ -50,6 +52,8 @@ export type SalahDraft = {
   wait: number
   /** Whether to guess a feeling from what is typed. */
   guess: boolean
+  /** Whether work is really held at prayer time. */
+  hold: boolean
   adjust: { fajr: number; dhuhr: number; asr: number; maghrib: number; isha: number }
 }
 

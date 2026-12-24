@@ -6,7 +6,7 @@ import { CITIES, findCities, readCoordinates, usualMethod } from './cities'
 import type { City } from './cities'
 import { anotherDua, duaNow, duasFor } from './duas'
 import type { Dua } from './duas'
-import { countText, decide, elsewhereText, isTestCommand, marks, readConfig, stoppedText, untilText } from './logic'
+import { countText, decide, elsewhereText, isTestCommand, keepWorkingText, marks, readConfig, stoppedText, untilText } from './logic'
 import type { Answer, Config, Decision } from './logic'
 import { addSigns, FEELINGS } from './mood'
 import type { Tally } from './mood'
@@ -112,19 +112,33 @@ const rememberSeen = async ($: EngineInterface) => {
   if ((await isAttended($)) && !(await read($, seenOnce))) await update($, seenOnce, () => true)
 }
 
-/** Whether work waits right now. Any trouble finding out means it does not. */
+/** Marks the start of a break that is due, and reminds the person once. */
+const beginBreak = async ($: EngineInterface) => {
+  if (!(await isAttended($))) return
+  const { decision, now, config } = await look($)
+  if (decision?.phase !== 'break' || !decision.begins) return
+  // The first session to notice sets the start for all of them, and tells.
+  const { isSet } = await $.store.set(`start:${decision.last.key}`, now, { ifVersion: 0 })
+  if (!isSet) return
+  const name = PRAYER_NAMES[decision.last.prayer]
+  await $.ui
+    .notify(config?.hold ? `Time for ${name}. Your agents wait for you.` : `Time for ${name}. Your agents will keep working.`, {
+      title: 'Salah Break',
+    })
+    .catch(() => {})
+}
+
+/**
+ * Whether work waits right now. Only if the person asked for that in Settings:
+ * a break is a reminder, and the agents keep working through it. Any trouble
+ * finding out means work does not wait.
+ */
 const isHeld = async ($: EngineInterface): Promise<boolean> => {
   try {
     if (!(await isAttended($))) return false
     const seen = await look($)
-    if (seen.decision?.phase === 'break') {
-      if (seen.decision.begins) {
-        // The first session to notice sets the start for all of them.
-        await $.store.set(`start:${seen.decision.last.key}`, seen.now, { ifVersion: 0 })
-      }
-      return true
-    }
-    return demoPhase(demo, seen.now) === 'break'
+    if (seen.config?.hold !== true) return false
+    return seen.decision?.phase === 'break' || demoPhase(demo, seen.now) === 'break'
   } catch {
     return false
   }
@@ -198,7 +212,8 @@ const compose = async ($: EngineInterface): Promise<SalahView> => {
   const showing = demo
   const show = decision?.phase === 'break' ? 'none' : demoPhase(showing, now)
   const guess = config ?? guessPlace()
-  const base = { ask: '', note: '', isReturning: false, waiting: kept.length, time: '', next: '', prayer: '' }
+  const isHolding = config?.hold === true
+  const base = { isHolding, ask: '', note: '', isReturning: false, waiting: kept.length, time: '', next: '', prayer: '' }
 
   if (show !== 'none' && showing !== null) {
     const day = around(guess, now).today
@@ -248,7 +263,7 @@ const compose = async ($: EngineInterface): Promise<SalahView> => {
   const { last, next, today, phase } = decision
   const isBreak = phase === 'break' && (await isAttended($))
   if (!isBreak) frozen = undefined
-  else if (frozen?.key !== last.key) frozen = { key: last.key, counts: stopping(all) }
+  else if (frozen?.key !== last.key) frozen = { key: last.key, counts: isHolding ? stopping(all) : { ...all, elsewhere: 0 } }
   const answers: Record<string, Answer | undefined> = {}
   for (const m of today) {
     const value = answeredHere.get(m.key) ?? (await $.store.get(`answer:${m.key}`))
@@ -260,6 +275,7 @@ const compose = async ($: EngineInterface): Promise<SalahView> => {
   const hasMoved = clockLabel(now, zone) !== clockLabel(now, config.tz)
   const current = isBreak ? frozen!.counts : all
   return {
+    isHolding,
     phase: isBreak ? 'break' : 'work',
     ...current,
     prayer: isBreak ? last.prayer : next.prayer,
@@ -285,7 +301,7 @@ const compose = async ($: EngineInterface): Promise<SalahView> => {
 const refresh = async ($: EngineInterface) => {
   try {
     // Begins a due break even while nothing is running.
-    await isHeld($)
+    await beginBreak($)
     const fresh = await compose($)
     const shown = await read($, view)
     if (JSON.stringify(shown) !== JSON.stringify(fresh)) await update($, view, () => fresh)
@@ -300,18 +316,20 @@ const settle = async ($: EngineInterface, answer: Answer): Promise<string> => {
   const word = answer === 'prayed' ? 'Welcome back.' : 'Skipped.'
   try {
     const { decision, now } = await look($)
-    if (decision && decision.phase !== 'work') {
+    // A demo on screen is what the person answers, unless a real break is on.
+    const isDemo = decision?.phase !== 'break' && demoPhase(demo, now) === 'break'
+    if (decision && decision.phase !== 'work' && !isDemo) {
       const { key, prayer } = decision.last
       // Free this session first, whatever the disk says.
       answeredHere.set(key, answer)
       if (decision.phase === 'break') returned = { at: now, note: word }
-      text = answer === 'prayed' ? `${PRAYER_NAMES[prayer]} marked as prayed. Work goes on.` : `${PRAYER_NAMES[prayer]} skipped. Work goes on.`
+      text = answer === 'prayed' ? `${PRAYER_NAMES[prayer]} marked as prayed.` : `${PRAYER_NAMES[prayer]} skipped.`
       await $.store.set(`answer:${key}`, answer)
       void tidy($, decision.today.map(m => m.key))
     } else {
       if (demo !== null && demoPhase(demo, now) === 'break') {
         demo = { ...demo, answer }
-        text = `Demo: ${answer === 'prayed' ? 'back to work' : 'skipped'}. No prayer record was changed.`
+        text = `Demo: ${answer === 'prayed' ? 'prayed' : 'skipped'}. No prayer record was changed.`
       }
     }
   } catch (error) {
@@ -546,11 +564,11 @@ export const register: Register = on => {
     // Immediate: they must work while a step waits, when typed lines queue up.
     await $.command.register({ name: 'salah', immediate: true, description: 'Open the Salah Break panel' })
     await $.command.register({ name: 'salah-setup', immediate: true, description: 'Set your city and prayer times', argumentHint: '[city, or latitude and longitude]' })
-    await $.command.register({ name: 'salah-prayed', immediate: true, description: 'I prayed: let the agents go on' })
-    await $.command.register({ name: 'salah-skip', immediate: true, description: 'Skip this break: let the agents go on' })
+    await $.command.register({ name: 'salah-prayed', immediate: true, description: 'I prayed: mark it and close the prayer screen' })
+    await $.command.register({ name: 'salah-skip', immediate: true, description: 'Skip this one and close the prayer screen' })
     await $.command.register({ name: 'salah-off', immediate: true, description: 'Turn Salah Break off in every session' })
     await $.command.register({ name: 'salah-on', immediate: true, description: 'Turn Salah Break back on' })
-    await $.command.register({ name: 'salah-demo', immediate: true, description: 'Show agents stopping for prayer', argumentHint: '[how many agents, prayer name, or off]' })
+    await $.command.register({ name: 'salah-demo', immediate: true, description: 'Show the prayer screen now', argumentHint: '[how many agents, prayer name, or off]' })
     try {
       const panes = await $.ui.panes()
       const isUp = panes.some(p => p.id === PANE)
@@ -637,7 +655,7 @@ export const register: Register = on => {
     await refresh($)
     $.clock.after(DEMO_LEAD + 50, () => void refresh($))
     return {
-      text: `Demo: ${count} ${count === 1 ? 'star' : 'stars'}, and a ${PRAYER_NAMES[prayer]} break in a few seconds. No prayer record is changed. This session waits until you press a button. /salah-demo off ends it.`,
+      text: `Demo: ${count} ${count === 1 ? 'star' : 'stars'}, and the ${PRAYER_NAMES[prayer]} screen in a few seconds. No prayer record is changed. /salah-demo off ends it.`,
       isTextDisplayOnly: true,
     }
   })
@@ -759,7 +777,17 @@ export const register: Register = on => {
             ]}
             onSelect={asr => void change({ asr: asr === '2' ? 2 : 1 })}
           />
-          <Text color={INK.mist}>If you do not answer, go on after</Text>
+          <Text color={INK.mist}>At prayer time</Text>
+          <Select
+            key="hold"
+            value={form.hold ? 'hold' : 'remind'}
+            options={[
+              { value: 'remind', label: 'Remind me, agents keep working' },
+              { value: 'hold', label: 'Really pause until I answer' },
+            ]}
+            onSelect={hold => void change({ hold: hold === 'hold' })}
+          />
+          <Text color={INK.mist}>If you do not answer, end it after</Text>
           <Select
             key="wait"
             value={String(form.wait)}
@@ -816,7 +844,7 @@ export const register: Register = on => {
           {Svg && <Svg source={sceneSvg({ mode: 'work', count: seen?.open ?? 0, isResting: true })} alt="A star pattern" />}
           <Text color={INK.ivory} size="heading" weight="semibold">{isOff ? 'Salah Break is off' : 'Salah Break'}</Text>
           <Text color={INK.mist}>
-            {isOff ? 'Your agents will not stop at prayer time.' : 'At prayer time your agents stop and wait for you.'}
+            {isOff ? 'You will not be reminded at prayer time.' : 'At prayer time your agents remind you, and keep working while you pray.'}
           </Text>
           {isOff
             ? press('on', 'Turn on', true, () => turnOff($, false))
@@ -833,7 +861,7 @@ export const register: Register = on => {
     const stars = isResting ? seen.open : working
     const shown = Math.min(stars, 15)
     const isShowingList = await read($, isListed)
-    const title = isBreak ? stoppedText(seen.sessions, seen.agents, name) : countText(seen.sessions, seen.agents, seen.open)
+    const title = isBreak && !seen.isHolding ? `Time for ${name}` : isBreak ? stoppedText(seen.sessions, seen.agents, name) : countText(seen.sessions, seen.agents, seen.open)
     const dua: Dua = duaNow(felt?.id, seen.date, await read($, chosen))
 
     const lead =
@@ -889,7 +917,9 @@ export const register: Register = on => {
         <Text color={INK.ivory} size={isFull ? 'title' : 'heading'} weight="semibold">{title}</Text>
         <Text color={INK.mist}>
           {isBreak
-            ? `They can't pray for you. They'll wait.${seen.waiting > 0 ? ' Your message is saved.' : ''}`
+            ? seen.isHolding
+              ? `They can't pray for you. They'll wait.${seen.waiting > 0 ? ' Your message is saved.' : ''}`
+              : keepWorkingText(seen.sessions, seen.agents)
             : seen.note}
         </Text>
         {stars > 15 && <Text color={INK.mist} size="caption">15 of {stars} stars shown</Text>}
@@ -1029,14 +1059,14 @@ export const register: Register = on => {
     if (seen.phase === 'setup') {
       return (
         <Box gap={2} alignItems="center" justifyContent="space-between" width="100%">
-          <Text>Salah Break: your agents stop at prayer time.</Text>
+          <Text>Salah Break: your agents remind you at prayer time.</Text>
           <Button key="setup" label="Set your city" variant="primary" onPress={() => void openSetup($)} />
         </Box>
       )
     }
     const dua: Dua = duaNow(felt?.id, seen.date, await read($, chosen))
     const words = isBreak
-      ? `${PRAYER_NAMES[prayer]}. Your turn.`
+      ? `${PRAYER_NAMES[prayer]}. Your turn.${seen.isHolding || stars === 0 ? '' : ' Your agents will keep working.'}`
       : `${countText(seen.sessions, seen.agents, seen.open)}. ${seen.note}`
     return (
       <Box flexDirection="column" width="100%" gap={Svg ? 0.5 : 0}>
@@ -1095,7 +1125,7 @@ function placeFrom(typed: string) {
 function draftFrom(config: Config | null): SalahDraft {
   if (config) {
     const { since: _, ...rest } = config
-    return { ...rest, guess: config.guess !== false, query: '' }
+    return { ...rest, guess: config.guess !== false, hold: config.hold === true, query: '' }
   }
   const [near] = findCities('', localZone(), 1)
   return {
@@ -1109,6 +1139,7 @@ function draftFrom(config: Config | null): SalahDraft {
     asr: 1,
     wait: 30,
     guess: false,
+    hold: false,
     adjust: ZERO,
   }
 }

@@ -1,8 +1,8 @@
 # Salah Break
 
-**My agents can't pray for me. So they stop working until I do.**
+**My agents can't pray for me. So they remind me, and keep working while I do.**
 
-Salah Break is a plugin for Claude Code. Your running sessions and agents show as stars in an Islamic tile pattern. At prayer time they finish the step they are on, become lamps around a glowing door, and wait. Press **I prayed** or **Skip**, and they go on. They never pray or make dua for you.
+Salah Break is a plugin for Claude Code. Your running sessions and agents show as stars in an Islamic tile pattern. At prayer time the stars become lamps around a glowing door, and it is your turn. Your agents keep working while you pray. They never pray or make dua for you.
 
 ![The panel at prayer time](screenshots/big-break.jpg)
 
@@ -39,10 +39,10 @@ In **Settings** you choose the calculation method, the Asr method, and add or ta
 | --- | --- |
 | `/salah` | Open the panel |
 | `/salah-setup` | Set your city and times |
-| `/salah-prayed` | I prayed, go on |
-| `/salah-skip` | Skip this one, go on |
+| `/salah-prayed` | I prayed |
+| `/salah-skip` | Skip this one |
 | `/salah-off` and `/salah-on` | Turn it off or on, in every session |
-| `/salah-demo` | See a break now, with 15 stars. Add a number (`/salah-demo 3`), a prayer name, or `off` to end it. It changes no prayer record, but this session does wait until you press a button |
+| `/salah-demo` | See the prayer screen now, with 15 stars. Add a number (`/salah-demo 3`), a prayer name, or `off` to end it. It changes no prayer record |
 
 ## What you see
 
@@ -52,16 +52,14 @@ In **Settings** you choose the calculation method, the Asr method, and add or ta
 - **The stars** are real: one for every session that is working and one for every agent, across all Claude sessions open on this computer. When nothing is working, your open sessions rest with closed eyes. **See what is running** lists them by name.
 - **How are you feeling?** Tap a feeling and you see a dua for it. **Another dua** (**Another** in the strip) shows a different one at random. With no feeling picked, there is one dua for each day.
 
-## What happens during a break
+## What happens at prayer time
 
-- The step that is running finishes. New steps wait. Nothing is cancelled.
-- A message you type is saved and sent by itself when the break ends. A message with a picture goes in at once, but its steps wait.
-- **Ways out:** the two buttons, `/salah-prayed`, `/salah-skip`, `/salah-off`, or doing nothing: after 30 minutes work goes on by itself (you can change this). While a step waits, a typed command may sit in the queue. Then use the buttons, or press Stop and type the command.
+- You get one notification, the panel or strip lights up, and **your agents keep working**. Nothing is paused.
+- Press **I prayed** or **Skip** when you are back. In every session it then goes back to normal. If you do not answer, that happens by itself after 30 minutes (you can change this).
 - A prayer you skip or do not answer is never shown as done.
-- Answer in one session and all of them go on, within about 5 seconds. Only sessions with Salah Break stop.
-- If the computer wakes from sleep within 30 minutes of the prayer time, the break starts then. Later than that, nothing is held and the panel only asks.
-- Runs that never had a window, such as scripts, are never held.
-- If anything goes wrong, work goes on.
+- If the computer wakes from sleep within 30 minutes of the prayer time, you are reminded then. Later than that, the panel only asks if you prayed.
+
+**Want a real pause?** In Settings, set *At prayer time* to *Really pause until I answer*. Then the running step finishes and new steps wait for you. A message you type is saved and sent by itself afterwards; one with a picture goes in at once, but its steps wait. The two buttons, `/salah-prayed`, `/salah-skip` and `/salah-off` end the pause, and so does the time limit. While a step waits, a typed command may sit in the queue: use the buttons, or press Stop first. Only sessions with Salah Break pause, runs that never had a window never do, and if anything goes wrong, work goes on.
 
 ## Privacy
 
@@ -69,13 +67,13 @@ Nothing leaves your computer. The plugin makes no network requests and asks no A
 
 - **Your place and prayer times** are worked out and kept on your computer.
 - **To count your sessions and agents**, it reads Claude's own list of open sessions (names and states) and the last lines of recent agent logs, only to see whether an agent has finished. Nothing from them is kept.
-- **A message you type during a break** is kept in a file on your computer until it is sent, then removed.
+- **With the real pause on, a message you type during it** is kept in a file on your computer until it is sent, then removed.
 - **Guessing a feeling from what you type** is off until you turn it on in Settings. It is a list of words checked on your computer. Your words are not kept. It can be wrong, and your own tap always wins.
 - **A test command that failed** can offer a dua for hard things. Only the command and the fact that it failed are looked at.
 
 ## What it hooks
 
-For anyone reviewing the code: it holds new tool calls (`tool.call`) and typed prompts (`prompt.submit`) during a break, and only then. It listens for a turn starting and ending to know when Claude is working, draws its panel and strip (`ui.render`), and answers its own commands (`command.run`). It adds one helper, `$.salahBreak`, which waits in short steps. It has no scripts, no dependencies and no binaries.
+For anyone reviewing the code: it hooks tool calls (`tool.call`) and typed prompts (`prompt.submit`). It holds them only at prayer time and only if you turned on the real pause; otherwise it passes them on unchanged. It listens for a turn starting and ending to know when Claude is working, draws its panel and strip (`ui.render`), and answers its own commands (`command.run`). It adds one helper, `$.salahBreak`, which waits in short steps. It has no scripts, no dependencies and no binaries.
 
 ## The duas
 

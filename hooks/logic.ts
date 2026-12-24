@@ -12,13 +12,15 @@ export type Config = Place & {
   since: number
   /** Guess a feeling from what is typed. */
   guess?: boolean
+  /** Really hold work at prayer time. Without it a break is a reminder only. */
+  hold?: boolean
 }
 
 /** A break can still begin this long after its time (a computer waking up). */
 export const LATE = 30 * 60_000
 
 export type Decision = Around & {
-  /** break: hold work. ask: the time passed unanswered, hold nothing. */
+  /** break: it is prayer time. ask: the time passed unanswered. */
   phase: 'work' | 'break' | 'ask'
   /** The break has not begun yet anywhere: write down that it does now. */
   begins: boolean
@@ -94,6 +96,13 @@ export function stoppedText(sessions: number, agents: number, name: string): str
   if (sessions + agents === 0) return `It is time for ${name}`
   if (sessions + agents === 1) return `Your ${sessions ? 'session' : 'agent'} has stopped`
   return `Your ${both(sessions, agents)} have stopped`
+}
+
+/** A reminder's second line. It says what is true: the work goes on. */
+export function keepWorkingText(sessions: number, agents: number): string {
+  if (sessions + agents === 0) return "Your agents can't pray for you. This one is yours."
+  if (sessions + agents === 1) return `Your ${sessions ? 'session' : 'agent'} can't pray for you. It'll keep working.`
+  return `Your ${both(sessions, agents)} can't pray for you. They'll keep working.`
 }
 
 /** Said in a break about what the plugin cannot stop. */
