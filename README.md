@@ -10,13 +10,15 @@ Salah Break is a plugin for Claude Code. Your running sessions and agents show a
 
 ## Install
 
+**You need Claude Code 2.1.347 or newer.** Check with `claude --version`, and update with `claude update`. An older version may say the plugin is installed, but nothing will show and `/salah` will not work.
+
 Inside Claude Code, in a terminal:
 
 ```
 /plugin install salah-break --marketplace khizerarshad/salah-break
 ```
 
-Or from your shell. With an older Claude Code, use these two lines:
+Or from your shell:
 
 ```
 claude plugin marketplace add khizerarshad/salah-break
@@ -25,7 +27,9 @@ claude plugin install salah-break@salah-break
 
 In the desktop app: press **+** beside the message box, then **Plugins**, **Add marketplace**, and enter `khizerarshad/salah-break`.
 
-Open a new session afterwards. It was built and tested with Claude Code 2.1.355.
+Open a new session afterwards and type `/salah`. If nothing happens, update Claude Code and open a new session. You do not need to install the plugin again.
+
+Tested with Claude Code 2.1.347, 2.1.353, 2.1.355 and 2.1.357.
 
 ## Set up, once
 
