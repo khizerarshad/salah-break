@@ -1,0 +1,11 @@
+{
+  "name": "salah-break",
+  "owner": { "name": "Khizer Arshad" },
+  "plugins": [
+    {
+      "name": "salah-break",
+      "source": "./",
+      "description": "At prayer time your agents stop and wait until you have prayed."
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "name": "salah-break",
+  "version": "1.0.0",
+  "description": "At prayer time your agents stop and wait until you have prayed.",
+  "author": { "name": "Khizer Arshad", "url": "https://github.com/khizerarshad" },
+  "homepage": "https://github.com/khizerarshad/salah-break",
+  "repository": "https://github.com/khizerarshad/salah-break",
+  "license": "MIT",
+  "keywords": ["salah", "prayer", "prayer-times", "islam", "muslim", "dua", "break"],
+  "types": "./types/index.d.ts"
+}
